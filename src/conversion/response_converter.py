@@ -258,14 +258,16 @@ async def convert_openai_streaming_to_claude_with_cancellation(
                         # logger.info(f"OpenAI chunk: {chunk}")
                         usage = chunk.get("usage", None)
                         if usage:
-                            cache_read_input_tokens = 0
-                            prompt_tokens_details = usage.get('prompt_tokens_details', {})
-                            if prompt_tokens_details:
-                                cache_read_input_tokens = prompt_tokens_details.get('cached_tokens', 0)
+                            prompt_tokens = usage.get("prompt_tokens") or 0
+                            details = usage.get("prompt_tokens_details") or {}
+                            cached_tokens = details.get("cached_tokens") or 0
+                            if not 0 <= cached_tokens <= prompt_tokens:
+                                raise ValueError("Invalid cached_tokens: exceeds prompt_tokens")
                             usage_data = {
-                                'input_tokens': usage.get('prompt_tokens', 0),
-                                'output_tokens': usage.get('completion_tokens', 0),
-                                'cache_read_input_tokens': cache_read_input_tokens
+                                "input_tokens": prompt_tokens - cached_tokens,
+                                "cache_read_input_tokens": cached_tokens,
+                                "cache_creation_input_tokens": 0,
+                                "output_tokens": usage.get("completion_tokens") or 0,
                             }
                         choices = chunk.get("choices", [])
                         if not choices:
